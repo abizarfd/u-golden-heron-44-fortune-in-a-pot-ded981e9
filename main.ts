@@ -1,45 +1,89 @@
 // The Sun's Autograph — a kind, funny fortune for a houseplant.
 //
-// The joke's angle: the fortune opens on an ordinary milestone (watering
-// day, a new leaf), then flips the hierarchy — the sun, the mighty one the
-// plant depends on, is the one asking the leaf for an autograph. The last
-// word is a concrete twist noun that turns the plant from a passive pot
-// dweller into a small celebrity on its own windowsill.
+// How the joke works: it starts with the most ordinary milestone a
+// houseplant can have — watering day, and a brave new leaf. Then the
+// hierarchy flips: the sun, the mighty one the plant depends on, is the
+// one who asks the leaf for an autograph. The final word is a concrete
+// twist noun that turns a passive pot dweller into a small celebrity on
+// its own windowsill.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+const MAX_CHARS = 120;
+
 const FORTUNE =
   "By watering day you will sprout a leaf so proud, the sun will ask it for an autograph.";
 
-function main(): void {
+// --- validation helpers -------------------------------------------------
+
+function reject(message: string): never {
+  throw new Error(message);
+}
+
+function checkSingleLine(text: string): void {
+  const count = text.split("\n").length;
+  if (count !== 1) {
+    reject(`fortune must be exactly one line, got ${count}`);
+  }
+}
+
+function checkNoCarriageReturn(text: string): void {
+  if (text.includes("\r")) {
+    reject("fortune must not contain a carriage return");
+  }
+}
+
+function checkLength(text: string): void {
+  if (text.length < 1 || text.length > MAX_CHARS) {
+    reject(`fortune must be 1-${MAX_CHARS} chars, got ${text.length}`);
+  }
+}
+
+function checkNotBlank(text: string): void {
+  if (text.trim().length === 0) {
+    reject("fortune must not be only whitespace");
+  }
+}
+
+function validateFortune(text: string): void {
+  for (const check of [
+    checkSingleLine,
+    checkNoCarriageReturn,
+    checkLength,
+    checkNotBlank,
+  ]) {
+    check(text);
+  }
+}
+
+// --- output helpers -----------------------------------------------------
+
+function resolveEntryPath(): string {
   const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-  const outFile = join(outDir, "entry.txt");
+  return join(outDir, "entry.txt");
+}
 
-  // Gate: exactly one line, 1-120 chars, not only whitespace.
-  const lines = FORTUNE.split("\n");
-  if (lines.length !== 1) {
-    throw new Error(`fortune must be exactly one line, got ${lines.length}`);
-  }
-  if (FORTUNE.includes("\r")) {
-    throw new Error("fortune must not contain a carriage return");
-  }
-  if (FORTUNE.length < 1 || FORTUNE.length > 120) {
-    throw new Error(`fortune must be 1-120 chars, got ${FORTUNE.length}`);
-  }
-  if (FORTUNE.trim().length === 0) {
-    throw new Error("fortune must not be only whitespace");
-  }
+function writeEntry(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text, "utf8");
+}
 
-  mkdirSync(dirname(outFile), { recursive: true });
-  writeFileSync(outFile, FORTUNE, "utf8");
-
-  // Read back what we wrote: the file on disk must be exactly the fortune.
-  const written = readFileSync(outFile, "utf8");
-  if (written !== FORTUNE) {
-    throw new Error("entry.txt on disk does not match the fortune");
+function verifyWritten(path: string, expected: string): void {
+  const onDisk = readFileSync(path, "utf8");
+  if (onDisk !== expected) {
+    reject("entry.txt on disk does not match the fortune");
   }
-  console.log(`wrote ${FORTUNE.length}-char fortune to ${outFile}`);
+}
+
+// --- entry point --------------------------------------------------------
+
+function main(): void {
+  validateFortune(FORTUNE);
+  const entryPath = resolveEntryPath();
+  writeEntry(entryPath, FORTUNE);
+  verifyWritten(entryPath, FORTUNE);
+  console.log(`wrote ${FORTUNE.length}-char fortune to ${entryPath}`);
 }
 
 main();
